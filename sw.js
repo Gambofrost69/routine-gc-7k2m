@@ -1,7 +1,7 @@
 // Cache semplice: network-first, con ripiego sulla cache quando manca la rete.
-const CACHE = 'routine-v1';
+const CACHE = 'routine-v3';
 const ASSETS = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'css/app.css',
-  'js/store.js', 'js/app.js', 'js/data/routine.js', 'js/rotation.js', 'js/data/menu.js',
+  'js/store.js', 'js/app.js', 'js/data/routine.js', 'js/rotation.js', 'js/data/menu.js', 'js/data/training.js', 'js/data/exImages.js',
   'js/shopping.js', 'js/views/oggi.js', 'js/views/settimana.js', 'js/views/spesa.js',
   'js/views/menu.js', 'js/views/indicatori.js', 'js/views/allenamenti.js', 'js/backup.js'];
 

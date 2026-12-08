@@ -28,7 +28,7 @@
     registerView: function(id, render){ views[id] = render; },
     go: function(id){ location.hash = '#/' + id; },
     render: function(){
-      var id = (location.hash.replace('#/','')) || 'oggi';
+      var id = (location.hash.replace('#/','').split('/')[0]) || 'oggi';
       if(!views[id]) id = 'oggi';
       current = id;
       Store.dailyReset();
