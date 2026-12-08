@@ -57,8 +57,32 @@
   var PASS = 2/3;            /* Libro p. 282-283: si passa col criterio 2/3 (o 50%+1), non serve fare tutto */
   var PER_WEEK = 3;          /* Libro p. 282: 3-4 sedute a settimana, alternando scheda ogni volta */
   var IMGS = window.ExImages || {};
-  function T(){ var t = Store.get('training'); if(!t || typeof t!=='object') t = {}; t.done = t.done||{}; t.start = t.start||{}; t.sessions = t.sessions||{}; t.complete = t.complete||{}; t.log = t.log||[]; t.draft = t.draft||{}; return t; }
+  /* Piano settimanale: combacia con la routine (routine.js): lun/mer/ven corsa, mar/gio/dom calisthenics, sab riposo (porto + analisi). */
+  var PLAN = {1:'run', 2:'cali', 3:'run', 4:'cali', 5:'run', 6:'rest', 0:'cali'};
+  var RUNS_WEEK = 3;
+  var DOW = ['domenica','lunedì','martedì','mercoledì','giovedì','venerdì','sabato'];
+  var WARM = TrainingData.warm, STRETCH = TrainingData.stretch;
+  function T(){ var t = Store.get('training'); if(!t || typeof t!=='object') t = {}; t.done = t.done||{}; t.start = t.start||{}; t.sessions = t.sessions||{}; t.complete = t.complete||{}; t.log = t.log||[]; t.draft = t.draft||{}; t.runs = t.runs||[]; return t; }
   function save(t){ Store.set('training', t); }
+  /* Spunte di riscaldamento/stretching della giornata (si azzerano da sole al cambio di data). */
+  function prep(t){
+    var p = t.draft.prep;
+    if(!p || p.date !== Store.today()){ p = t.draft.prep = {date:Store.today(), w:{}, s:{}}; }
+    return p;
+  }
+  function dayPlan(offset){ var d = new Date(); d.setDate(d.getDate()+(offset||0)); return PLAN[d.getDay()]; }
+  function planText(kind, t){
+    if(kind==='run') return 'corsa di 35′';
+    if(kind==='cali') return 'calisthenics (Giorno '+(nextDay(t)+1)+')';
+    return 'riposo dagli allenamenti (porto e analisi)';
+  }
+  function num(v){ var n = parseFloat(String(v).replace(',','.')); return isFinite(n) ? n : null; }
+  function pace(min, km){
+    if(!min || !km) return '';
+    var p = min / km, m = Math.floor(p), s = Math.round((p-m)*60);
+    if(s===60){ m++; s=0; }
+    return m+':'+(s<10?'0':'')+s+' min/km';
+  }
   function need(tot){ return Math.ceil(tot*PASS); }
   function parseTarget(s){
     var m = /(\d+)\s*×\s*(\d+)(?:-(\d+))?\s*(″|rip)?/.exec(s||'');
@@ -89,6 +113,42 @@
     }
     return wrap;
   }
+  function figList(list, alt){
+    var wrap = el('div',{class:'exfig'});
+    (list||[]).forEach(function(src){ wrap.appendChild(el('img',{src:src, alt:'Figura dal libro: '+alt, loading:'lazy'})); });
+    return wrap;
+  }
+  /* Scheda con spunte: riscaldamento (kind 'w') o stretching (kind 's'). Le spunte restano nella bozza di oggi. */
+  function prepCard(kind, title, intro, items, rope){
+    var card = el('section',{class:'card'},[ el('h3',{text:title}), el('p',{class:'muted',text:intro}) ]);
+    var counter = el('p',{class:'muted'});
+    var all = (rope ? [rope] : []).concat(items);
+    function upd(){
+      var p = prep(T())[kind], n = all.filter(function(x){ return p[x.id]; }).length;
+      counter.textContent = n+' di '+all.length+' fatti';
+    }
+    var ul = el('ul',{class:'checklist'});
+    all.forEach(function(it){
+      var input = el('input',{type:'checkbox'}); input.checked = !!prep(T())[kind][it.id];
+      input.addEventListener('change',function(){ var tt=T(); prep(tt)[kind][it.id] = input.checked; save(tt); upd(); });
+      var row = el('label',{class:'check'},[ input,
+        el('span',{class:'time',text:it.id+' · '+it.target}), el('span',{class:'label',text:it.name}) ]);
+      var kids = [];
+      if(it.img && it.img.length) kids.push(figList(it.img, it.name));
+      kids.push(el('p',{text:it.desc}));
+      if(it.pag) kids.push(el('p',{class:'muted',text:'Libro, '+it.pag}));
+      ul.appendChild(el('li',{class:'exitem'},[row, el('div',{class:'exinfo'},kids)]));
+    });
+    card.appendChild(counter); card.appendChild(ul); upd();
+    return card;
+  }
+  function warmCard(){
+    var rope = { id:'W0', name:WARM.corda.name, target:WARM.corda.target, desc:WARM.corda.desc };
+    return prepCard('w','Riscaldamento','Prima di tutto la corda, poi la mobilità attiva dal libro (p. 59: aerobico leggero e poi mobilità, prima del lavoro sulle skill). Niente stretching profondo adesso: il libro lo sconsiglia prima della forza.', WARM.items, rope);
+  }
+  function stretchCard(){
+    return prepCard('s','Stretching di fine seduta','A fine allenamento, con muscoli caldi. Posizioni statiche mantenute a lungo, respiro lento e profondo, mai fino al dolore (libro, pp. 24-25).', STRETCH, null);
+  }
   function key(lv, id){ return 'L'+lv.n+'|'+id; }
   function allItems(lv){
     var out = [];
@@ -111,6 +171,7 @@
     var part = (location.hash.split('/')[2]||'');
     var sel = parseInt(part,10);
     if(part==='archivio') renderArchive(root);
+    else if(part==='corsa') renderRun(root);
     else if(sel>=1 && sel<=LEVELS.length) renderLevel(root, sel);
     else renderList(root);
   });
@@ -128,8 +189,106 @@
     var b = el('button',{class:'btn btn-block',type:'button',text:'📒 Apri archivio allenamenti'});
     b.addEventListener('click',function(){ App.go('allenamenti/archivio'); });
     return el('section',{class:'card is-now'},[
-      el('h3',{text:'Cosa fare oggi'}), el('p',{text:txt}), el('p',{class:'muted',text:line}), el('p',{class:'muted',text:plan}), b
+      el('h3',{text:'Calisthenics: quale scheda'}), el('p',{text:txt}), el('p',{class:'muted',text:line}), el('p',{class:'muted',text:plan}), b
     ]);
+  }
+
+  /* Cosa fare oggi e domani secondo la routine (lun/mer/ven corsa, mar/gio/dom calisthenics, sab riposo). */
+  function runsOfWeek(t, wk){ return t.runs.filter(function(r){ return mondayOf(r.date)===wk; }); }
+  function todayCard(){
+    var t = T(), today = Store.today(), kind = dayPlan(0), nd = nextDay(t), wk = mondayOf(today);
+    var doneCali = t.log.some(function(s){ return s.date===today; });
+    var doneRun = t.runs.some(function(r){ return r.date===today; });
+    var ndTomorrow = (kind==='cali' && !doneCali) ? (nd ? 0 : 1) : nd;
+    var tomorrow = dayPlan(1);
+    var head, btn;
+    if(kind==='run'){
+      head = doneRun ? 'Oggi: corsa fatta ✓' : 'Oggi: corsa di 35′. Alla fine segna minuti e km.';
+      btn = el('button',{class:'btn btn-block btn-primary',type:'button',text:'🏃 Registra la corsa'});
+      btn.addEventListener('click',function(){ App.go('allenamenti/corsa'); });
+    } else if(kind==='cali'){
+      head = doneCali ? 'Oggi: seduta di calisthenics salvata ✓' : 'Oggi: calisthenics, Giorno '+(nd+1)+' (corda 5′, riscaldamento, blocchi, stretching).';
+      var lvN = currentLevel(t);
+      btn = el('button',{class:'btn btn-block btn-primary',type:'button',text:'🏋 Apri la scheda: Livello '+lvN});
+      btn.addEventListener('click',function(){ App.go('allenamenti/'+lvN); });
+    } else {
+      head = 'Oggi: riposo dagli allenamenti (porto e analisi settimanale).';
+    }
+    var tmrTxt = tomorrow==='run' ? 'corsa di 35′' : tomorrow==='cali' ? 'calisthenics (Giorno '+(ndTomorrow+1)+')' : 'riposo dagli allenamenti';
+    var rw = runsOfWeek(t, wk), km = 0, mn = 0;
+    rw.forEach(function(r){ km += r.km||0; mn += r.min||0; });
+    var runLine = 'Corse questa settimana: '+rw.length+' di '+RUNS_WEEK+(rw.length ? ' ('+(Math.round(mn))+' min, '+(Math.round(km*10)/10)+' km)' : '')+'.';
+    var kids = [ el('h3',{text:'Cosa fare oggi'}), el('p',{text:head}), el('p',{class:'muted',text:'Domani: '+tmrTxt+'.'}),
+      el('p',{class:'muted',text:runLine}),
+      el('p',{class:'muted',text:'Settimana: lun, mer, ven corsa · mar, gio, dom calisthenics · sab riposo.'}) ];
+    if(btn) kids.push(btn);
+    if(kind!=='run'){
+      var rb = el('button',{class:'btn btn-block',type:'button',text:'🏃 Registro e storico corse'});
+      rb.addEventListener('click',function(){ App.go('allenamenti/corsa'); });
+      kids.push(rb);
+    }
+    return el('section',{class:'card is-now'}, kids);
+  }
+
+  function renderRun(root){
+    var t = T(), today = Store.today();
+    var back = el('button',{class:'btn',type:'button',text:'← Allenamenti'});
+    back.addEventListener('click',function(){ App.go('allenamenti'); });
+    root.appendChild(back);
+    root.appendChild(el('section',{class:'card'},[ el('h2',{text:'Corsa'}),
+      el('p',{class:'muted',text:'Piano: lunedì, mercoledì e venerdì alle 7:30, 35 minuti. Dopo la corsa segna qui i dati.'}) ]));
+
+    function fld(id, label, attrs, value){
+      var a = {id:id, class:'in', name:id}; for(var k in attrs) a[k] = attrs[k];
+      var i = el('input', a); if(value!=null) i.value = value;
+      return el('div',{class:'fld'},[ el('label',{for:id,text:label}), i ]);
+    }
+    var fDate = fld('run-date','Data',{type:'date',max:today}, today);
+    var fMin = fld('run-min','Durata (minuti)',{type:'number',inputmode:'decimal',min:'1',max:'600',step:'0.5'}, 35);
+    var fKm = fld('run-km','Distanza (km)',{type:'number',inputmode:'decimal',min:'0.1',max:'100',step:'0.01'});
+    var fHr = fld('run-hr','Battito medio (bpm, facoltativo)',{type:'number',inputmode:'numeric',min:'40',max:'230',step:'1'});
+    var fRpe = fld('run-rpe','Fatica percepita 1-10 (facoltativo)',{type:'number',inputmode:'numeric',min:'1',max:'10',step:'1'});
+    var fNote = fld('run-note','Note (facoltativo)',{type:'text',maxlength:'200'});
+    var err = el('p',{class:'err',role:'alert'});
+    var btn = el('button',{type:'submit',class:'btn btn-primary btn-block',text:'💾 Salva la corsa'});
+    var form = el('form',{novalidate:'novalidate'},[ fDate, fMin, fKm, fHr, fRpe, fNote, err, btn ]);
+    function v(f){ return f.querySelector('input').value; }
+    form.addEventListener('submit',function(e){
+      e.preventDefault();
+      var min = num(v(fMin)), km = num(v(fKm)), date = v(fDate) || today;
+      if(!min || min <= 0){ err.textContent = 'Inserisci la durata in minuti.'; return; }
+      if(!km || km <= 0){ err.textContent = 'Inserisci la distanza in km.'; return; }
+      var tt = T();
+      tt.runs.push({date:date, min:min, km:km, hr:num(v(fHr)), rpe:num(v(fRpe)), note:v(fNote).trim()});
+      tt.runs.sort(function(a,b){ return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+      save(tt); App.render();
+    });
+    root.appendChild(el('section',{class:'card'},[ el('h3',{text:'Registra una corsa'}), form ]));
+
+    if(!t.runs.length){
+      root.appendChild(el('section',{class:'card'},[ el('p',{class:'muted',text:'Nessuna corsa registrata.'}) ]));
+      return;
+    }
+    var tm = 0, tk = 0; t.runs.forEach(function(r){ tm += r.min; tk += r.km; });
+    root.appendChild(el('section',{class:'card'},[ el('h3',{text:'Totali'}),
+      el('p',{text:t.runs.length+' corse · '+Math.round(tm)+' minuti · '+(Math.round(tk*10)/10)+' km'}),
+      el('p',{class:'muted',text:'Ritmo medio: '+pace(tm, tk)}) ]));
+    var ul = el('ul',{class:'ing-list'});
+    t.runs.slice().reverse().forEach(function(r){
+      var idx = t.runs.indexOf(r);
+      var d = new Date(r.date+'T00:00:00');
+      var parts = [ DOW[d.getDay()]+' '+fmt(r.date)+' — '+r.min+' min, '+r.km+' km, '+pace(r.min, r.km) ];
+      if(r.hr) parts.push('battito '+r.hr);
+      if(r.rpe) parts.push('fatica '+r.rpe+'/10');
+      if(r.note) parts.push(r.note);
+      var del = el('button',{class:'btn',type:'button',text:'Elimina','aria-label':'Elimina la corsa del '+fmt(r.date)});
+      del.addEventListener('click',function(){
+        if(!confirm('Eliminare la corsa del '+fmt(r.date)+'?')) return;
+        var tt = T(); tt.runs.splice(idx,1); save(tt); App.render();
+      });
+      ul.appendChild(el('li',{},[ el('span',{text:parts.join(' · ')+' '}), del ]));
+    });
+    root.appendChild(el('section',{class:'card'},[ el('h3',{text:'Storico corse'}), ul ]));
   }
 
   function renderArchive(root){
@@ -139,6 +298,7 @@
     root.appendChild(back);
     root.appendChild(el('section',{class:'card'},[el('h2',{text:'Archivio allenamenti'}),
       el('p',{class:'muted',text:'Ogni seduta salvata con serie e ripetizioni (o secondi) di ogni esercizio, la data e il livello.'})]));
+    root.appendChild(todayCard());
     root.appendChild(suggestionCard());
 
     /* Stato verso il livello successivo */
@@ -152,19 +312,25 @@
     ]));
 
     /* Settimane */
-    if(t.log.length){
+    if(t.log.length || t.runs.length){
       var weeks = {}, order = [];
       t.log.forEach(function(s){ var w = mondayOf(s.date); if(!weeks[w]){ weeks[w] = []; order.push(w); } weeks[w].push(s); });
+      var firstWk = null;
+      t.log.concat(t.runs).forEach(function(x){ var w = mondayOf(x.date); if(firstWk===null || w < firstWk) firstWk = w; });
+      order = [firstWk];
       var thisWk = mondayOf(Store.today());
-      /* include anche le settimane vuote tra la prima seduta e oggi */
+      /* include anche le settimane vuote tra la prima seduta o corsa e oggi */
       var all = [], w = order[0];
       while(w <= thisWk){ all.push(w); var d = new Date(w+'T00:00:00'); d.setDate(d.getDate()+7); var m=d.getMonth()+1, dd=d.getDate(); w = d.getFullYear()+'-'+(m<10?'0':'')+m+'-'+(dd<10?'0':'')+dd; }
       var ul = el('ul',{class:'ing-list'});
       all.slice().reverse().forEach(function(wk){
         var ss = weeks[wk] || [], cnt = weekCounts(t, wk), past = wk < thisWk;
-        var txt = 'Sett. dal '+fmt(wk)+': '+ss.length+' sedute (G1 ×'+cnt[0]+', G2 ×'+cnt[1]+')';
+        var rr = runsOfWeek(t, wk), rkm = 0; rr.forEach(function(r){ rkm += r.km; });
+        var txt = 'Sett. dal '+fmt(wk)+': calisthenics '+ss.length+' di '+PER_WEEK+' (G1 ×'+cnt[0]+', G2 ×'+cnt[1]+')';
         if(past && ss.length < PER_WEEK) txt += ' · saltate: '+(PER_WEEK-ss.length);
-        else if(!past && ss.length < PER_WEEK) txt += ' · in corso';
+        txt += ' · corse '+rr.length+' di '+RUNS_WEEK+(rr.length ? ' ('+(Math.round(rkm*10)/10)+' km)' : '');
+        if(past && rr.length < RUNS_WEEK) txt += ' · saltate: '+(RUNS_WEEK-rr.length);
+        if(!past && (ss.length < PER_WEEK || rr.length < RUNS_WEEK)) txt += ' · in corso';
         ul.appendChild(el('li',{text:txt}));
       });
       root.appendChild(el('section',{class:'card'},[el('h3',{text:'Settimane'}), ul]));
@@ -181,8 +347,10 @@
         var vals = x.sets.filter(function(v){ return v!=='' && v!=null; }).join(' · ');
         ul.appendChild(el('li',{text:x.id+' '+x.name+' — '+(vals||'non fatto')+'   (target '+x.target+')'}));
       });
-      root.appendChild(el('section',{class:'card'},[
-        el('h3',{text:fmt(s.date)+' · Livello '+s.level+' · Giorno '+(s.day+1)}), ul ]));
+      var kids = [ el('h3',{text:fmt(s.date)+' · Livello '+s.level+' · Giorno '+(s.day+1)}) ];
+      if(s.warm) kids.push(el('p',{class:'muted',text:'Riscaldamento: '+s.warm.done.length+' di '+s.warm.total+(s.warm.done.indexOf('W0')!==-1?' (corda fatta)':' (corda non spuntata)')+' · Stretching: '+s.stretch.done.length+' di '+s.stretch.total}));
+      kids.push(ul);
+      root.appendChild(el('section',{class:'card'}, kids));
     });
   }
 
@@ -194,6 +362,7 @@
       el('p',{class:'muted',text:'11 livelli "Master of CaliSport" dal libro di Claudio Negro. Ogni livello ha 2 sedute (Giorno 1 e Giorno 2) da alternare, 3-4 volte a settimana. Per sbloccare il livello successivo devi portare a target almeno 2/3 degli esercizi del livello attuale (regola del libro: gli altri possono restare un po\' indietro).'}),
       el('p',{text:'Completati: '+finished+' di '+LEVELS.length})
     ]));
+    root.appendChild(todayCard());
     root.appendChild(suggestionCard());
     root.appendChild(el('section',{class:'card note-warn'},[
       el('h3',{text:'Come si avanza (regole del libro)'}),
@@ -276,6 +445,7 @@
     function drawDay(){
       holder.innerHTML = '';
       var d = lv.days[day];
+      holder.appendChild(warmCard());
       d.blocks.forEach(function(b){
         var ul = el('ul',{class:'checklist'});
         b.items.forEach(function(it){
@@ -306,6 +476,7 @@
         });
         holder.appendChild(el('section',{class:'card'},[el('h3',{text:'Blocco '+b.id}), ul]));
       });
+      holder.appendChild(stretchCard());
       var s = el('button',{class:'btn btn-block btn-primary',type:'button',text:'💾 Salva seduta di oggi ('+d.label+')'});
       s.addEventListener('click',function(){
         var tt = T(), dk = n+'|'+day, dr = tt.draft[dk] || {}, items = [], any = false;
@@ -319,7 +490,11 @@
           items.push({id:it.id, name:it.name, target:it.target, sets:arr});
         }); });
         if(!any){ alert('Scrivi almeno una serie prima di salvare la seduta.'); return; }
-        tt.log.push({date:Store.today(), level:n, day:day, items:items});
+        var pp = prep(tt);
+        function ids(o){ return Object.keys(o).filter(function(k){ return o[k]; }); }
+        tt.log.push({date:Store.today(), level:n, day:day, items:items,
+          warm:{done:ids(pp.w), total:WARM.items.length+1}, stretch:{done:ids(pp.s), total:STRETCH.length}});
+        delete tt.draft.prep;
         tt.sessions[n] = (tt.sessions[n]||0)+1; delete tt.draft[dk]; save(tt);
         App.go('allenamenti/archivio');
       });

@@ -137,6 +137,7 @@
       var testo = it.testo;
       var labelKids = [el('span',{class:'label-text',text:testo})];
       if(it.nota) labelKids.push(el('span',{class:'note',text:it.nota}));
+      if(it.vai) labelKids.push(el('a',{class:'note',href:'#/'+it.vai,text:it.vai==='allenamenti/corsa'?'Registra la corsa →':'Apri la scheda →'}));
 
       var ora = it.ora ? (it.stima ? '~' : '') + it.ora : '–';
       var timeKids = [ora];

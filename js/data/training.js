@@ -196,5 +196,61 @@
     '90° Push-up':'Spinta in verticale con discesa fino a 90°, controllata.'
   };
 
-  window.TrainingData = { levels: LEVELS, desc: DESC };
+  /* Riscaldamento e stretching. Struttura dal libro (p. 59: 5-10′ aerobici a bassa intensità, poi mobilità attiva
+     prima del lavoro sulle skill; p. 17: stretching prima della forza sconsigliato, a fine seduta senza limiti).
+     Esercizi e figure: mobilità attiva pp. 38-40, 60-68; stretching passivo pp. 26-36.
+     Le tenute/serie dello stretching (30-40″) sono una scelta mia, il libro non le fissa. Descrizioni a parole mie. */
+  function X(n, pg){ var a = []; for(var i=1;i<=n;i++) a.push('img/ex/p'+pg+'_'+i+'.jpg'); return a; }
+  var WARM = {
+    corda: { name:'Corda', target:'5′ continui',
+      desc:'Salto della corda a ritmo facile, respiro regolare, nessuno scatto. Serve a scaldare muscoli e articolazioni prima degli esercizi del libro.' },
+    items: [
+      { id:'W1', name:'Mobilità polsi', target:'1×30″ per posizione (5 posizioni)', pag:'pp. 38-40',
+        desc:'In quadrupedia, gomiti tesi, premi le mani a terra e porta il peso indietro piano. Cinque posizioni: dorso delle mani con dita indietro, dita verso l\'interno, dita verso l\'esterno; poi palmi con dita indietro e dita verso l\'interno. Mai fino al dolore.',
+        img:['img/ex/p038_1.jpg','img/ex/p039_1.jpg','img/ex/p039_2.jpg','img/ex/p040_1.jpg','img/ex/p040_2.jpg'] },
+      { id:'W2', name:'Pushup gran dentato', target:'2×10', pag:'p. 60',
+        desc:'In plank a braccia tese, senza piegare i gomiti: avvicina le scapole spingendo il petto verso il basso, poi allontanale arrotondando la parte alta della schiena.',
+        img:X(2,'060') },
+      { id:'W3', name:'Trazioni scapolari alla sbarra', target:'2×8', pag:'p. 62',
+        desc:'Appeso alla sbarra a braccia tese: abbassa e rilascia le scapole senza piegare i gomiti. Il movimento è piccolo ma controllato.',
+        img:['img/ex/p062_3.jpg','img/ex/p062_4.jpg'] },
+      { id:'W4', name:'Attivazione del trapezio', target:'2×20″ per posizione (3 posizioni)', pag:'p. 65',
+        desc:'A pancia in giù, petto e fronte a terra: solleva le braccia tese nelle tre direzioni mostrate dalle figure e tieni. Non inarcare la bassa schiena per compensare.',
+        img:X(3,'065') },
+      { id:'W5', name:'Tilt del bacino da plank', target:'2×10', pag:'p. 65',
+        desc:'In plank sugli avambracci: porta il bacino in retroversione (pube in su, glutei contratti), poi in antiversione. Lento, senza muovere le spalle.',
+        img:['img/ex/p065_4.jpg','img/ex/p065_5.jpg'] },
+      { id:'W6', name:'Aperture spalle in abduzione', target:'2×8', pag:'p. 68',
+        desc:'Supino con le gambe flesse, addome attivo e bassa schiena a terra: distendi le braccia in abduzione tenendole a contatto col pavimento, poi richiudi. È lo stesso gesto del test di mobilità delle spalle.',
+        img:X(2,'068') }
+    ]
+  };
+  var STRETCH = [
+    { id:'S1', name:'Aperture laterali a terra', target:'2×30″ per lato', pag:'p. 26',
+      desc:'A pancia in giù, braccia aperte a T e palmi a terra: ruota il tronco da un lato tenendo la spalla di quel lato a contatto col pavimento. Poi la variante con le braccia sopra la testa. Entrambi i lati.',
+      img:X(4,'026') },
+    { id:'S2', name:'Estensione delle spalle a terra', target:'2×30″', pag:'p. 27',
+      desc:'Seduto, mani a terra dietro di te con le dita rivolte indietro: sposta il corpo in avanti a braccia tese, petto e spalle ben aperti.',
+      img:['img/ex/p027_1.jpg'] },
+    { id:'S3', name:'Flessione delle spalle', target:'2×30″', pag:'p. 27',
+      desc:'In ginocchio, mani a terra o su un rialzo e braccia tese: spingi la testa verso il basso tra le braccia per aprire le spalle.',
+      img:['img/ex/p027_2.jpg'] },
+    { id:'S4', name:'Trapezi e romboidi', target:'2×30″', pag:'p. 30',
+      desc:'Di fronte a una spalliera (o altro appoggio stabile) afferra un piolo con una o due mani e lascia andare il busto indietro e in basso. Cambiando altezza e presa sposti l\'allungamento.',
+      img:X(3,'030') },
+    { id:'S5', name:'Flessori dell\'anca', target:'2×40″ per lato', pag:'p. 32',
+      desc:'Affondo con la tibia davanti verticale: porta la gamba opposta indietro il più possibile con la bassa schiena estesa. Variante più forte sul quadricipite: afferra il piede dietro con la mano.',
+      img:X(2,'032') },
+    { id:'S6', name:'Glutei', target:'2×40″ per lato', pag:'p. 33',
+      desc:'Seduto con le gambe incrociate: porta il gomito fuori dalla gamba opposta e ruota il tronco. Oppure supino, caviglia sul ginocchio opposto, e tira la tibia verso di te. Oppure seduto a terra con il ginocchio piegato e il busto in avanti.',
+      img:X(3,'033') },
+    { id:'S7', name:'Flessione del busto (pancake)', target:'2×40″', pag:'p. 34',
+      desc:'Seduto con le gambe tese: piega il busto in avanti con le mani verso i piedi, tenendo la bassa schiena il più possibile neutra. Se la schiena si incurva, vai meno in basso.',
+      img:['img/ex/p034_1.jpg'] },
+    { id:'S8', name:'Adduttori', target:'2×40″', pag:'p. 36',
+      desc:'Supino con le gambe al muro: lasciale scendere in divaricata per gravità. Oppure seduto a gambe divaricate, mani dietro i glutei, spingi il bacino in avanti con il busto eretto.',
+      img:X(3,'036') }
+  ];
+
+  window.TrainingData = { levels: LEVELS, desc: DESC, warm: WARM, stretch: STRETCH };
 })();

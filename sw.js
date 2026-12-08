@@ -1,5 +1,5 @@
 // Cache semplice: network-first, con ripiego sulla cache quando manca la rete.
-const CACHE = 'routine-v3';
+const CACHE = 'routine-v4';
 const ASSETS = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'css/app.css',
   'js/store.js', 'js/app.js', 'js/data/routine.js', 'js/rotation.js', 'js/data/menu.js', 'js/data/training.js', 'js/data/exImages.js',
   'js/shopping.js', 'js/views/oggi.js', 'js/views/settimana.js', 'js/views/spesa.js',
@@ -16,7 +16,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   e.respondWith(
-    fetch(e.request).then(r => {
+    fetch(e.request, { cache: 'no-cache' }).then(r => {
       const copy = r.clone();
       caches.open(CACHE).then(c => c.put(e.request, copy));
       return r;
